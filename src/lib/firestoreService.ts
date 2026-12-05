@@ -16,6 +16,7 @@ import {
   AttendanceRecord,
   AttendanceStatus,
   BLUEPRINT_LIMITS,
+  Department,
   LogbookEntry,
   PeriodicGrade,
   SchoolClass,
@@ -33,6 +34,7 @@ import { OperationType, db, handleFirestoreError } from './firebase';
 
 export interface EducationDataset {
   schoolMeta: SchoolMeta;
+  departments: Department[];
   teachers: Teacher[];
   classes: SchoolClass[];
   subjects: Subject[];
@@ -46,7 +48,7 @@ export interface EducationDataset {
 
 const DEFAULT_META: SchoolMeta = {
   id: 'config',
-  schoolName: 'Trường THPT Chu Văn An',
+  schoolName: 'DUYTANSCHOOL - THCS',
   academicYear: '2025-2026',
   currentSemester: 'HK1',
   currentWeek: 10,
@@ -86,6 +88,7 @@ export async function loadAllEducationData(): Promise<EducationDataset> {
   }
 
   const [
+    departments,
     teachers,
     classes,
     subjects,
@@ -96,6 +99,7 @@ export async function loadAllEducationData(): Promise<EducationDataset> {
     attendanceRecords,
     periodicGrades,
   ] = await Promise.all([
+    fetchCollection<Department>('departments', 100),
     fetchCollection<Teacher>('teachers', 100),
     fetchCollection<SchoolClass>('classes', 100),
     fetchCollection<Subject>('subjects', 100),
@@ -109,6 +113,7 @@ export async function loadAllEducationData(): Promise<EducationDataset> {
 
   return {
     schoolMeta,
+    departments: departments.sort((a, b) => a.code.localeCompare(b.code)),
     teachers: teachers.sort((a, b) => a.code.localeCompare(b.code)),
     classes: classes.sort((a, b) => a.name.localeCompare(b.name)),
     subjects: subjects.sort((a, b) => a.name.localeCompare(b.name)),
@@ -183,6 +188,7 @@ export async function seedDatabase(overwrite = false): Promise<{ inserted: numbe
       },
     });
 
+    bundle.departments.forEach(({ id, ...rest }) => operations.push({ col: 'departments', id, data: rest }));
     bundle.teachers.forEach(({ id, ...rest }) => operations.push({ col: 'teachers', id, data: rest }));
     bundle.classes.forEach(({ id, ...rest }) => operations.push({ col: 'classes', id, data: rest }));
     bundle.subjects.forEach(({ id, ...rest }) => operations.push({ col: 'subjects', id, data: rest }));
@@ -216,6 +222,7 @@ export async function seedDatabase(overwrite = false): Promise<{ inserted: numbe
 export async function clearAllCollections(): Promise<number> {
   const collections = [
     'schoolMeta',
+    'departments',
     'teachers',
     'classes',
     'subjects',
@@ -558,3 +565,81 @@ export async function saveTeacher(
     handleFirestoreError(error, teacher.id ? OperationType.UPDATE : OperationType.CREATE, `teachers/${id}`);
   }
 }
+
+export async function deleteTeacher(teacherId: string): Promise<void> {
+  const path = `teachers/${teacherId}`;
+  try {
+    await deleteDoc(doc(db, 'teachers', teacherId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// =========================================================
+// Departments CRUD (Tổ chuyên môn)
+// =========================================================
+export async function saveDepartment(
+  dept: Omit<Department, 'id'> & { id?: string },
+  previousName?: string,
+  affectedTeachers: Teacher[] = [],
+): Promise<string> {
+  const cleanCode = sanitizeText(dept.code, BLUEPRINT_LIMITS.CODE_MAX).replace(/[^a-zA-Z0-9_-]/g, '') || 'TO_CM';
+  const id = sanitizeId(dept.id || `dept_${cleanCode.toLowerCase()}_${Date.now().toString(36)}`);
+  const cleanName = sanitizeText(dept.name, 80);
+  const payload = {
+    code: cleanCode,
+    name: cleanName,
+    headTeacherName: sanitizeText(dept.headTeacherName, BLUEPRINT_LIMITS.NAME_MAX),
+    subjectFocus: sanitizeText(dept.subjectFocus, 120),
+    description: sanitizeText(dept.description, 300),
+  };
+
+  try {
+    const batch = writeBatch(db);
+    const ref = doc(db, 'departments', id);
+    if (dept.id) {
+      batch.update(ref, { ...payload, updatedAt: serverTimestamp() });
+      // Keep teacher.department synchronized if department name changed
+      if (previousName && previousName !== cleanName) {
+        affectedTeachers
+          .filter((t) => t.department === previousName)
+          .forEach((t) => {
+            batch.update(doc(db, 'teachers', t.id), {
+              department: cleanName,
+              updatedAt: serverTimestamp(),
+            });
+          });
+      }
+    } else {
+      batch.set(ref, { ...payload, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    }
+    await batch.commit();
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, dept.id ? OperationType.UPDATE : OperationType.CREATE, `departments/${id}`);
+  }
+}
+
+export async function deleteDepartment(
+  deptId: string,
+  deptName: string,
+  affectedTeachers: Teacher[] = [],
+): Promise<void> {
+  const path = `departments/${deptId}`;
+  try {
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'departments', deptId));
+    affectedTeachers
+      .filter((t) => t.department === deptName)
+      .forEach((t) => {
+        batch.update(doc(db, 'teachers', t.id), {
+          department: 'Chưa phân tổ',
+          updatedAt: serverTimestamp(),
+        });
+      });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+

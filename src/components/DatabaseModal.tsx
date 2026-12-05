@@ -18,6 +18,7 @@ export function DatabaseModal({ dataset, onClose, onRefresh }: DatabaseModalProp
   const [currentWeek, setCurrentWeek] = useState(dataset.schoolMeta.currentWeek);
 
   const collectionStats = [
+    { name: 'departments (Tổ chuyên môn)', count: dataset.departments.length },
     { name: 'teachers (Giáo viên)', count: dataset.teachers.length },
     { name: 'classes (Lớp học)', count: dataset.classes.length },
     { name: 'subjects (Môn học)', count: dataset.subjects.length },

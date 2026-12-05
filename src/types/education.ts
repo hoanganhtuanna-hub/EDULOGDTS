@@ -29,6 +29,15 @@ export interface SchoolMeta {
   seeded: boolean;
 }
 
+export interface Department {
+  id: string;
+  code: string;
+  name: string;
+  headTeacherName: string;
+  subjectFocus: string;
+  description: string;
+}
+
 export interface Teacher {
   id: string;
   code: string;

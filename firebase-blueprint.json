@@ -15,6 +15,21 @@
       },
       "required": ["schoolName", "academicYear", "currentSemester", "currentWeek", "seeded", "createdAt", "updatedAt"]
     },
+    "Department": {
+      "title": "Department",
+      "description": "Thông tin tổ chuyên môn trong nhà trường.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 24, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 80 },
+        "headTeacherName": { "type": "string", "maxLength": 100 },
+        "subjectFocus": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "name", "headTeacherName", "subjectFocus", "description", "createdAt", "updatedAt"]
+    },
     "Teacher": {
       "title": "Teacher",
       "description": "Thông tin giáo viên giảng dạy và tổ bộ môn.",
@@ -239,6 +254,10 @@
     "/schoolMeta/{metaId}": {
       "schema": { "$ref": "#/entities/SchoolMeta" },
       "description": "Cấu hình chung của nhà trường và học kỳ hiện tại."
+    },
+    "/departments/{departmentId}": {
+      "schema": { "$ref": "#/entities/Department" },
+      "description": "Danh sách tổ chuyên môn và thông tin mô tả."
     },
     "/teachers/{teacherId}": {
       "schema": { "$ref": "#/entities/Teacher" },

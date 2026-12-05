@@ -1,5 +1,6 @@
 import {
   AttendanceRecord,
+  Department,
   LogbookEntry,
   PeriodicGrade,
   SchoolClass,
@@ -14,6 +15,7 @@ import {
 
 export interface SeedBundle {
   schoolMeta: SchoolMeta;
+  departments: Department[];
   teachers: Teacher[];
   classes: SchoolClass[];
   subjects: Subject[];
@@ -28,12 +30,55 @@ export interface SeedBundle {
 export function buildSeedBundle(): SeedBundle {
   const schoolMeta: SchoolMeta = {
     id: 'config',
-    schoolName: 'Trường THPT Chu Văn An',
+    schoolName: 'DUYTANSCHOOL - THCS',
     academicYear: '2025-2026',
     currentSemester: 'HK1',
     currentWeek: 10,
     seeded: true,
   };
+
+  const departments: Department[] = [
+    {
+      id: 'dept_toan_tin',
+      code: 'TO_TOAN_TIN',
+      name: 'Tổ Toán - Tin',
+      headTeacherName: 'Nguyễn Minh Tuấn',
+      subjectFocus: 'Toán học, Tin học',
+      description: 'Phụ trách giảng dạy môn Toán, Tin học và bồi dưỡng học sinh giỏi Toán cấp trường.',
+    },
+    {
+      id: 'dept_van',
+      code: 'TO_NGU_VAN',
+      name: 'Tổ Ngữ văn',
+      headTeacherName: 'Trần Thị Lan Anh',
+      subjectFocus: 'Ngữ văn',
+      description: 'Phụ trách giảng dạy Ngữ văn các khối lớp và sinh hoạt chuyên đề văn học.',
+    },
+    {
+      id: 'dept_ngoai_ngu',
+      code: 'TO_NGOAI_NGU',
+      name: 'Tổ Ngoại ngữ',
+      headTeacherName: 'Lê Hoàng Nam',
+      subjectFocus: 'Tiếng Anh',
+      description: 'Phụ trách môn Tiếng Anh và câu lạc bộ giao tiếp ngoại ngữ toàn trường.',
+    },
+    {
+      id: 'dept_ly_cn',
+      code: 'TO_VAT_LY',
+      name: 'Tổ Vật lý - CN',
+      headTeacherName: 'Phạm Thu Hà',
+      subjectFocus: 'Vật lý, Công nghệ',
+      description: 'Quản lý phòng thí nghiệm Vật lý và thực hành STEM khối THPT.',
+    },
+    {
+      id: 'dept_hoa_sinh',
+      code: 'TO_HOA_SINH',
+      name: 'Tổ Hóa - Sinh',
+      headTeacherName: 'Vũ Quang Huy',
+      subjectFocus: 'Hóa học, Sinh học',
+      description: 'Phụ trách giảng dạy Hóa học, Sinh học và an toàn phòng thực hành Hóa.',
+    },
+  ];
 
   const teachers: Teacher[] = [
     {
@@ -489,6 +534,7 @@ export function buildSeedBundle(): SeedBundle {
 
   return {
     schoolMeta,
+    departments,
     teachers,
     classes,
     subjects,

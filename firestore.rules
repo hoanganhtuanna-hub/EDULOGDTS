@@ -67,6 +67,19 @@ service cloud.firestore {
       data.seeded is bool;
     }
 
+    function isValidDepartment(data) {
+      return data.keys().hasAll([
+        'code', 'name', 'headTeacherName', 'subjectFocus', 'description', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'code', 'name', 'headTeacherName', 'subjectFocus', 'description', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidCode(data.code) &&
+      isStr(data.name, 1, 80) &&
+      isStr(data.headTeacherName, 0, 100) &&
+      isStr(data.subjectFocus, 0, 120) &&
+      isStr(data.description, 0, 300);
+    }
+
     function isValidTeacher(data) {
       return data.keys().hasAll([
         'code', 'fullName', 'department', 'primarySubject', 'homeroomClass', 'targetPeriodsPerWeek', 'createdAt', 'updatedAt'
@@ -275,6 +288,16 @@ service cloud.firestore {
       allow update: if isValidId(metaId) && isValidSchoolMeta(incoming()) && hasValidTimestampsOnUpdate(incoming(), existing()) &&
         incoming().diff(existing()).affectedKeys().hasOnly([
           'schoolName', 'academicYear', 'currentSemester', 'currentWeek', 'seeded', 'updatedAt'
+        ]);
+    }
+
+    match /departments/{departmentId} {
+      allow list: if true;
+      allow get, delete: if isValidId(departmentId);
+      allow create: if isValidId(departmentId) && isValidDepartment(incoming()) && hasValidTimestampsOnCreate(incoming());
+      allow update: if isValidId(departmentId) && isValidDepartment(incoming()) && hasValidTimestampsOnUpdate(incoming(), existing()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'code', 'name', 'headTeacherName', 'subjectFocus', 'description', 'updatedAt'
         ]);
     }
 

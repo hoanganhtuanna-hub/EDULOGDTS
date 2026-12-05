@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   BarChart3,
   BookOpen,
+  Building2,
   CalendarDays,
   ClipboardCheck,
   Database,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { AttendanceAndGradesView } from './components/AttendanceAndGradesView';
 import { DatabaseModal } from './components/DatabaseModal';
+import { DepartmentView } from './components/DepartmentView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LogbookView } from './components/LogbookView';
 import { OverviewView } from './components/OverviewView';
@@ -28,7 +30,7 @@ import {
 } from './lib/firestoreService';
 import { Semester, TimetableSlot } from './types/education';
 
-type NavTab = 'overview' | 'timetable' | 'plans' | 'logbook' | 'outcomes' | 'teachers';
+type NavTab = 'overview' | 'timetable' | 'plans' | 'logbook' | 'outcomes' | 'departments' | 'teachers';
 
 const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof BarChart3 }> = [
   { id: 'overview', label: 'Tổng quan tiến độ', icon: BarChart3 },
@@ -36,6 +38,7 @@ const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof BarChart3 }> = 
   { id: 'plans', label: 'Kế hoạch bài dạy', icon: BookOpen },
   { id: 'logbook', label: 'Sổ đầu bài online', icon: ClipboardCheck },
   { id: 'outcomes', label: 'Chuyên cần & Điểm', icon: GraduationCap },
+  { id: 'departments', label: 'Tổ chuyên môn', icon: Building2 },
   { id: 'teachers', label: 'Hồ sơ giáo viên', icon: Users },
 ];
 
@@ -112,11 +115,8 @@ function WorkspaceApp() {
       {/* Sidebar Desktop */}
       <aside className="hidden lg:flex lg:flex-col w-60 shrink-0 bg-white border-r border-slate-200 sticky top-0 h-screen">
         <div className="px-5 py-4 border-b border-slate-200">
-          <div className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap">
-            EduLog VN
-          </div>
-          <div className="text-xs text-slate-500 mt-0.5 truncate">
-            {dataset?.schoolMeta.schoolName ?? 'Quản lý Giáo dục'}
+          <div className="text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap">
+            {dataset?.schoolMeta.schoolName || 'DUYTANSCHOOL - THCS'}
           </div>
         </div>
 
@@ -163,7 +163,9 @@ function WorkspaceApp() {
           />
           <aside className="relative w-64 bg-white border-r border-slate-200 h-full flex flex-col z-10">
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-              <span className="text-base font-bold text-slate-900">EduLog VN</span>
+              <span className="text-sm font-bold text-slate-900">
+                {dataset?.schoolMeta.schoolName || 'DUYTANSCHOOL - THCS'}
+              </span>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
@@ -225,7 +227,9 @@ function WorkspaceApp() {
               <Menu className="w-5 h-5" />
             </button>
             <div className="text-sm font-medium text-slate-900 whitespace-nowrap truncate">
-              <span className="text-slate-400 hidden sm:inline">EduLog VN / </span>
+              <span className="text-slate-400 hidden sm:inline">
+                {dataset?.schoolMeta.schoolName || 'DUYTANSCHOOL - THCS'} /{' '}
+              </span>
               <span>{activeNavLabel}</span>
             </div>
           </div>
@@ -312,6 +316,13 @@ function WorkspaceApp() {
               )}
               {activeTab === 'outcomes' && (
                 <AttendanceAndGradesView dataset={dataset} onRefresh={refreshData} />
+              )}
+              {activeTab === 'departments' && (
+                <DepartmentView
+                  dataset={dataset}
+                  onRefresh={refreshData}
+                  onSelectTeacher={handleSelectTeacherFromOverview}
+                />
               )}
               {activeTab === 'teachers' && (
                 <TeacherDossierView

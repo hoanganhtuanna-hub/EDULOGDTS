@@ -19,7 +19,7 @@ export function TeacherDossierView({
   onSelectTeacherId,
   onRefresh,
 }: TeacherDossierViewProps) {
-  const { schoolMeta, teachers, teachingPlans, timetableSlots, logbookEntries, subjects, classes } =
+  const { schoolMeta, departments, teachers, teachingPlans, timetableSlots, logbookEntries, subjects, classes } =
     dataset;
   const semester = schoolMeta.currentSemester;
   const currentWeek = schoolMeta.currentWeek;
@@ -29,7 +29,7 @@ export function TeacherDossierView({
   const [newTeacher, setNewTeacher] = useState({
     code: `GV0${teachers.length + 1}`,
     fullName: '',
-    department: 'Tổ Toán - Tin',
+    department: departments[0]?.name ?? 'Tổ Toán - Tin',
     primarySubject: subjects[0]?.name ?? 'Toán học',
     homeroomClass: '',
     targetPeriodsPerWeek: 17,
@@ -73,7 +73,7 @@ export function TeacherDossierView({
       setNewTeacher({
         code: `GV0${teachers.length + 2}`,
         fullName: '',
-        department: 'Tổ Toán - Tin',
+        department: departments[0]?.name ?? 'Tổ Toán - Tin',
         primarySubject: subjects[0]?.name ?? 'Toán học',
         homeroomClass: '',
         targetPeriodsPerWeek: 17,
@@ -381,14 +381,18 @@ export function TeacherDossierView({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">Tổ chuyên môn</label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={80}
+                  <select
                     value={newTeacher.department}
                     onChange={(e) => setNewTeacher({ ...newTeacher, department: e.target.value })}
-                    className="w-full border border-slate-200 rounded-md px-3 py-2 text-sm"
-                  />
+                    className="w-full border border-slate-200 rounded-md px-3 py-2 text-sm bg-white"
+                  >
+                    {departments.map((d) => (
+                      <option key={d.id} value={d.name}>
+                        {d.name}
+                      </option>
+                    ))}
+                    <option value="Chưa phân tổ">Chưa phân tổ</option>
+                  </select>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">Môn chính</label>

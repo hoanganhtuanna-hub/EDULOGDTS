@@ -15,6 +15,7 @@ import {
 import { saveAs } from 'file-saver';
 import {
   AttendanceRecord,
+  Department,
   LogbookEntry,
   PeriodicGrade,
   SchoolMeta,
@@ -840,3 +841,74 @@ export async function exportFinalTermReport(
     );
   }
 }
+
+// =========================================================
+// 8. Export Danh sách Tổ chuyên môn & Thành viên
+// =========================================================
+export async function exportDepartments(
+  departments: Department[],
+  teachers: Teacher[],
+  meta: SchoolMeta,
+  format: ExportFormat,
+) {
+  const filename = `ToChuyenMon_${meta.academicYear}_${dateStamp()}`;
+  const enriched = departments.map((dept) => {
+    const members = teachers.filter((t) => t.department === dept.name);
+    return { dept, members };
+  });
+
+  if (format === 'xlsx') {
+    const deptRows = enriched.map(({ dept, members }, idx) => ({
+      STT: idx + 1,
+      'Mã tổ': dept.code,
+      'Tên tổ chuyên môn': dept.name,
+      'Tổ trưởng': dept.headTeacherName || '—',
+      'Môn phụ trách': dept.subjectFocus || '—',
+      'Số thành viên': members.length,
+      'Danh sách thành viên': members.map((m) => `${m.fullName} (${m.code})`).join(', ') || 'Chưa có',
+      'Mô tả': dept.description || '',
+    }));
+    const memberRows = teachers.map((t, idx) => ({
+      STT: idx + 1,
+      'Mã GV': t.code,
+      'Họ và tên': t.fullName,
+      'Tổ chuyên môn': t.department,
+      'Môn chính': t.primarySubject,
+      'Lớp chủ nhiệm': t.homeroomClass || '—',
+      'Định mức tiết/tuần': t.targetPeriodsPerWeek,
+    }));
+    downloadWorkbook(
+      [
+        { name: 'Danh sách Tổ chuyên môn', rows: deptRows },
+        { name: 'Thành viên giáo viên', rows: memberRows },
+      ],
+      filename,
+    );
+  } else {
+    await downloadDocxDocument(
+      meta,
+      'Danh sách tổ chuyên môn và đội ngũ giáo viên',
+      `Năm học ${meta.academicYear} · Tổng số tổ: ${departments.length} · Tổng số giáo viên: ${teachers.length}`,
+      [
+        {
+          heading: '1. Tổng hợp các Tổ chuyên môn',
+          table: {
+            headers: ['Mã tổ', 'Tên tổ chuyên môn', 'Tổ trưởng', 'Số TV', 'Thành viên', 'Mô tả'],
+            rows: enriched.map(({ dept, members }) => [
+              dept.code,
+              dept.name,
+              dept.headTeacherName || '—',
+              String(members.length),
+              members.map((m) => m.fullName).join(', ') || 'Chưa có',
+              dept.description || '—',
+            ]),
+          },
+        },
+      ],
+      filename,
+      'Bộ phận Tổ chức',
+      'Hiệu trưởng',
+    );
+  }
+}
+

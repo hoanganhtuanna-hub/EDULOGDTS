@@ -26,6 +26,7 @@ const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 
 const COLLECTIONS = [
   'schoolMeta',
+  'departments',
   'teachers',
   'classes',
   'subjects',
@@ -83,6 +84,7 @@ async function seedAll(forceReset = false) {
     },
   ];
 
+  bundle.departments.forEach(({ id, ...rest }) => operations.push({ col: 'departments', id, data: rest }));
   bundle.teachers.forEach(({ id, ...rest }) => operations.push({ col: 'teachers', id, data: rest }));
   bundle.classes.forEach(({ id, ...rest }) => operations.push({ col: 'classes', id, data: rest }));
   bundle.subjects.forEach(({ id, ...rest }) => operations.push({ col: 'subjects', id, data: rest }));
