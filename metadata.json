@@ -1,6 +1,6 @@
 {
-  "name": "",
-  "description": "",
+  "name": "EduLog VN — Quản Lý Giáo Dục & Sổ Đầu Bài",
+  "description": "Hệ thống quản lý tiến trình dạy học theo thời khóa biểu, sổ đầu bài trực tuyến, tổng hợp chuyên cần và điểm số định kỳ với xuất báo cáo XLSX/DOCX.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

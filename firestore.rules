@@ -1,0 +1,381 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Connection health check document
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // =========================================================
+    // Global Hardened Helpers
+    // =========================================================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCode(code) {
+      return code is string && code.size() >= 1 && code.size() <= 24 && code.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isSemester(val) {
+      return val is string && val in ['HK1', 'HK2'];
+    }
+
+    function isScore(val) {
+      return (val is int || val is float) && (val == -1 || (val >= 0 && val <= 10));
+    }
+
+    function hasValidTimestampsOnCreate(data) {
+      return data.createdAt == request.time && data.updatedAt == request.time;
+    }
+
+    function hasValidTimestampsOnUpdate(data, oldData) {
+      return data.createdAt == oldData.createdAt && data.updatedAt == request.time;
+    }
+
+    // =========================================================
+    // Entity Validation Blueprints
+    // =========================================================
+    function isValidSchoolMeta(data) {
+      return data.keys().hasAll([
+        'schoolName', 'academicYear', 'currentSemester', 'currentWeek', 'seeded', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'schoolName', 'academicYear', 'currentSemester', 'currentWeek', 'seeded', 'createdAt', 'updatedAt'
+      ]) &&
+      isStr(data.schoolName, 1, 150) &&
+      isStr(data.academicYear, 4, 20) &&
+      isSemester(data.currentSemester) &&
+      (data.currentWeek is int || data.currentWeek is float) && data.currentWeek >= 1 && data.currentWeek <= 35 &&
+      data.seeded is bool;
+    }
+
+    function isValidTeacher(data) {
+      return data.keys().hasAll([
+        'code', 'fullName', 'department', 'primarySubject', 'homeroomClass', 'targetPeriodsPerWeek', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'code', 'fullName', 'department', 'primarySubject', 'homeroomClass', 'targetPeriodsPerWeek', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidCode(data.code) &&
+      isStr(data.fullName, 1, 100) &&
+      isStr(data.department, 1, 80) &&
+      isStr(data.primarySubject, 1, 60) &&
+      isStr(data.homeroomClass, 0, 32) &&
+      (data.targetPeriodsPerWeek is int || data.targetPeriodsPerWeek is float) && data.targetPeriodsPerWeek >= 0 && data.targetPeriodsPerWeek <= 40;
+    }
+
+    function isValidSchoolClass(data) {
+      return data.keys().hasAll([
+        'name', 'gradeLevel', 'academicYear', 'homeroomTeacherId', 'homeroomTeacherName', 'studentCount', 'room', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'name', 'gradeLevel', 'academicYear', 'homeroomTeacherId', 'homeroomTeacherName', 'studentCount', 'room', 'createdAt', 'updatedAt'
+      ]) &&
+      isStr(data.name, 1, 32) &&
+      (data.gradeLevel is int || data.gradeLevel is float) && data.gradeLevel >= 1 && data.gradeLevel <= 12 &&
+      isStr(data.academicYear, 4, 20) &&
+      isStr(data.homeroomTeacherId, 0, 128) &&
+      isStr(data.homeroomTeacherName, 0, 100) &&
+      (data.studentCount is int || data.studentCount is float) && data.studentCount >= 0 && data.studentCount <= 100 &&
+      isStr(data.room, 0, 32);
+    }
+
+    function isValidSubject(data) {
+      return data.keys().hasAll([
+        'code', 'name', 'department', 'totalPeriodsHK1', 'totalPeriodsHK2', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'code', 'name', 'department', 'totalPeriodsHK1', 'totalPeriodsHK2', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidCode(data.code) &&
+      isStr(data.name, 1, 60) &&
+      isStr(data.department, 1, 80) &&
+      (data.totalPeriodsHK1 is int || data.totalPeriodsHK1 is float) && data.totalPeriodsHK1 >= 1 && data.totalPeriodsHK1 <= 200 &&
+      (data.totalPeriodsHK2 is int || data.totalPeriodsHK2 is float) && data.totalPeriodsHK2 >= 1 && data.totalPeriodsHK2 <= 200;
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll([
+        'studentCode', 'fullName', 'classId', 'className', 'gender', 'conduct', 'status', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'studentCode', 'fullName', 'classId', 'className', 'gender', 'conduct', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidCode(data.studentCode) &&
+      isStr(data.fullName, 1, 100) &&
+      isValidId(data.classId) &&
+      isStr(data.className, 1, 32) &&
+      data.gender is string && data.gender in ['Nam', 'Nữ'] &&
+      data.conduct is string && data.conduct in ['Tốt', 'Khá', 'Đạt', 'Chưa đạt'] &&
+      data.status is string && data.status in ['active', 'transferred'];
+    }
+
+    function isValidTeachingPlan(data) {
+      return data.keys().hasAll([
+        'teacherId', 'teacherName', 'classId', 'className', 'subjectId', 'subjectName',
+        'semester', 'lessonNumber', 'chapter', 'lessonTitle', 'plannedWeek', 'periodsCount',
+        'status', 'completedDate', 'logEntryId', 'notes', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'teacherId', 'teacherName', 'classId', 'className', 'subjectId', 'subjectName',
+        'semester', 'lessonNumber', 'chapter', 'lessonTitle', 'plannedWeek', 'periodsCount',
+        'status', 'completedDate', 'logEntryId', 'notes', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.teacherId) &&
+      isStr(data.teacherName, 1, 100) &&
+      isValidId(data.classId) &&
+      isStr(data.className, 1, 32) &&
+      isValidId(data.subjectId) &&
+      isStr(data.subjectName, 1, 60) &&
+      isSemester(data.semester) &&
+      (data.lessonNumber is int || data.lessonNumber is float) && data.lessonNumber >= 1 && data.lessonNumber <= 200 &&
+      isStr(data.chapter, 1, 120) &&
+      isStr(data.lessonTitle, 1, 200) &&
+      (data.plannedWeek is int || data.plannedWeek is float) && data.plannedWeek >= 1 && data.plannedWeek <= 35 &&
+      (data.periodsCount is int || data.periodsCount is float) && data.periodsCount >= 1 && data.periodsCount <= 6 &&
+      data.status is string && data.status in ['planned', 'in_progress', 'completed'] &&
+      isStr(data.completedDate, 0, 32) &&
+      isStr(data.logEntryId, 0, 128) &&
+      isStr(data.notes, 0, 400);
+    }
+
+    function isValidTimetableSlot(data) {
+      return data.keys().hasAll([
+        'semester', 'dayOfWeek', 'period', 'classId', 'className',
+        'subjectId', 'subjectName', 'teacherId', 'teacherName', 'room', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'semester', 'dayOfWeek', 'period', 'classId', 'className',
+        'subjectId', 'subjectName', 'teacherId', 'teacherName', 'room', 'createdAt', 'updatedAt'
+      ]) &&
+      isSemester(data.semester) &&
+      (data.dayOfWeek is int || data.dayOfWeek is float) && data.dayOfWeek >= 2 && data.dayOfWeek <= 7 &&
+      (data.period is int || data.period is float) && data.period >= 1 && data.period <= 10 &&
+      isValidId(data.classId) &&
+      isStr(data.className, 1, 32) &&
+      isValidId(data.subjectId) &&
+      isStr(data.subjectName, 1, 60) &&
+      isValidId(data.teacherId) &&
+      isStr(data.teacherName, 1, 100) &&
+      isStr(data.room, 0, 32);
+    }
+
+    function isValidLogbookEntry(data) {
+      return data.keys().hasAll([
+        'semester', 'weekNumber', 'date', 'dayOfWeek', 'period', 'timetableSlotId',
+        'classId', 'className', 'subjectId', 'subjectName', 'teacherId', 'teacherName',
+        'teachingPlanId', 'lessonNumber', 'lessonTitle', 'totalStudents', 'absentCount',
+        'absentSummary', 'lessonRating', 'lessonScore', 'comment', 'homework', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'semester', 'weekNumber', 'date', 'dayOfWeek', 'period', 'timetableSlotId',
+        'classId', 'className', 'subjectId', 'subjectName', 'teacherId', 'teacherName',
+        'teachingPlanId', 'lessonNumber', 'lessonTitle', 'totalStudents', 'absentCount',
+        'absentSummary', 'lessonRating', 'lessonScore', 'comment', 'homework', 'createdAt', 'updatedAt'
+      ]) &&
+      isSemester(data.semester) &&
+      (data.weekNumber is int || data.weekNumber is float) && data.weekNumber >= 1 && data.weekNumber <= 35 &&
+      isStr(data.date, 8, 32) &&
+      (data.dayOfWeek is int || data.dayOfWeek is float) && data.dayOfWeek >= 2 && data.dayOfWeek <= 7 &&
+      (data.period is int || data.period is float) && data.period >= 1 && data.period <= 10 &&
+      isStr(data.timetableSlotId, 0, 128) &&
+      isValidId(data.classId) &&
+      isStr(data.className, 1, 32) &&
+      isValidId(data.subjectId) &&
+      isStr(data.subjectName, 1, 60) &&
+      isValidId(data.teacherId) &&
+      isStr(data.teacherName, 1, 100) &&
+      isStr(data.teachingPlanId, 0, 128) &&
+      (data.lessonNumber is int || data.lessonNumber is float) && data.lessonNumber >= 1 && data.lessonNumber <= 200 &&
+      isStr(data.lessonTitle, 1, 200) &&
+      (data.totalStudents is int || data.totalStudents is float) && data.totalStudents >= 1 && data.totalStudents <= 100 &&
+      (data.absentCount is int || data.absentCount is float) && data.absentCount >= 0 && data.absentCount <= data.totalStudents &&
+      isStr(data.absentSummary, 0, 600) &&
+      data.lessonRating is string && data.lessonRating in ['Tốt', 'Khá', 'Trung bình', 'Yếu'] &&
+      (data.lessonScore is int || data.lessonScore is float) && data.lessonScore >= 0 && data.lessonScore <= 10 &&
+      isStr(data.comment, 0, 500) &&
+      isStr(data.homework, 0, 300);
+    }
+
+    function isValidAttendanceRecord(data) {
+      return data.keys().hasAll([
+        'logEntryId', 'semester', 'weekNumber', 'date', 'period', 'classId', 'className',
+        'subjectId', 'subjectName', 'teacherId', 'studentId', 'studentCode', 'studentName',
+        'status', 'note', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'logEntryId', 'semester', 'weekNumber', 'date', 'period', 'classId', 'className',
+        'subjectId', 'subjectName', 'teacherId', 'studentId', 'studentCode', 'studentName',
+        'status', 'note', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.logEntryId) &&
+      isSemester(data.semester) &&
+      (data.weekNumber is int || data.weekNumber is float) && data.weekNumber >= 1 && data.weekNumber <= 35 &&
+      isStr(data.date, 8, 32) &&
+      (data.period is int || data.period is float) && data.period >= 1 && data.period <= 10 &&
+      isValidId(data.classId) &&
+      isStr(data.className, 1, 32) &&
+      isValidId(data.subjectId) &&
+      isStr(data.subjectName, 1, 60) &&
+      isValidId(data.teacherId) &&
+      isValidId(data.studentId) &&
+      isValidCode(data.studentCode) &&
+      isStr(data.studentName, 1, 100) &&
+      data.status is string && data.status in ['excused', 'unexcused', 'late'] &&
+      isStr(data.note, 0, 200);
+    }
+
+    function isValidPeriodicGrade(data) {
+      return data.keys().hasAll([
+        'semester', 'academicYear', 'studentId', 'studentCode', 'studentName',
+        'classId', 'className', 'subjectId', 'subjectName', 'teacherId',
+        'tx1', 'tx2', 'tx3', 'gk', 'ck', 'avgScore', 'rankLabel', 'teacherNote', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'semester', 'academicYear', 'studentId', 'studentCode', 'studentName',
+        'classId', 'className', 'subjectId', 'subjectName', 'teacherId',
+        'tx1', 'tx2', 'tx3', 'gk', 'ck', 'avgScore', 'rankLabel', 'teacherNote', 'createdAt', 'updatedAt'
+      ]) &&
+      isSemester(data.semester) &&
+      isStr(data.academicYear, 4, 20) &&
+      isValidId(data.studentId) &&
+      isValidCode(data.studentCode) &&
+      isStr(data.studentName, 1, 100) &&
+      isValidId(data.classId) &&
+      isStr(data.className, 1, 32) &&
+      isValidId(data.subjectId) &&
+      isStr(data.subjectName, 1, 60) &&
+      isValidId(data.teacherId) &&
+      isScore(data.tx1) &&
+      isScore(data.tx2) &&
+      isScore(data.tx3) &&
+      isScore(data.gk) &&
+      isScore(data.ck) &&
+      isScore(data.avgScore) &&
+      data.rankLabel is string && data.rankLabel in ['Tốt', 'Khá', 'Đạt', 'Chưa đạt', 'Chưa có'] &&
+      isStr(data.teacherNote, 0, 300);
+    }
+
+    // =========================================================
+    // Collection Match Blocks (Direct School Workspace Access)
+    // =========================================================
+    match /schoolMeta/{metaId} {
+      allow list: if true;
+      allow get, delete: if isValidId(metaId);
+      allow create: if isValidId(metaId) && isValidSchoolMeta(incoming()) && hasValidTimestampsOnCreate(incoming());
+      allow update: if isValidId(metaId) && isValidSchoolMeta(incoming()) && hasValidTimestampsOnUpdate(incoming(), existing()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'schoolName', 'academicYear', 'currentSemester', 'currentWeek', 'seeded', 'updatedAt'
+        ]);
+    }
+
+    match /teachers/{teacherId} {
+      allow list: if true;
+      allow get, delete: if isValidId(teacherId);
+      allow create: if isValidId(teacherId) && isValidTeacher(incoming()) && hasValidTimestampsOnCreate(incoming());
+      allow update: if isValidId(teacherId) && isValidTeacher(incoming()) && hasValidTimestampsOnUpdate(incoming(), existing()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'code', 'fullName', 'department', 'primarySubject', 'homeroomClass', 'targetPeriodsPerWeek', 'updatedAt'
+        ]);
+    }
+
+    match /classes/{classId} {
+      allow list: if true;
+      allow get, delete: if isValidId(classId);
+      allow create: if isValidId(classId) && isValidSchoolClass(incoming()) && hasValidTimestampsOnCreate(incoming());
+      allow update: if isValidId(classId) && isValidSchoolClass(incoming()) && hasValidTimestampsOnUpdate(incoming(), existing()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'gradeLevel', 'academicYear', 'homeroomTeacherId', 'homeroomTeacherName', 'studentCount', 'room', 'updatedAt'
+        ]);
+    }
+
+    match /subjects/{subjectId} {
+      allow list: if true;
+      allow get, delete: if isValidId(subjectId);
+      allow create: if isValidId(subjectId) && isValidSubject(incoming()) && hasValidTimestampsOnCreate(incoming());
+      allow update: if isValidId(subjectId) && isValidSubject(incoming()) && hasValidTimestampsOnUpdate(incoming(), existing()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'code', 'name', 'department', 'totalPeriodsHK1', 'totalPeriodsHK2', 'updatedAt'
+        ]);
+    }
+
+    match /students/{studentId} {
+      allow list: if true;
+      allow get, delete: if isValidId(studentId);
+      allow create: if isValidId(studentId) && isValidStudent(incoming()) && hasValidTimestampsOnCreate(incoming());
+      allow update: if isValidId(studentId) && isValidStudent(incoming()) && hasValidTimestampsOnUpdate(incoming(), existing()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'studentCode', 'fullName', 'classId', 'className', 'gender', 'conduct', 'status', 'updatedAt'
+        ]);
+    }
+
+    match /teachingPlans/{planId} {
+      allow list: if true;
+      allow get, delete: if isValidId(planId);
+      allow create: if isValidId(planId) && isValidTeachingPlan(incoming()) && hasValidTimestampsOnCreate(incoming());
+      allow update: if isValidId(planId) && isValidTeachingPlan(incoming()) && hasValidTimestampsOnUpdate(incoming(), existing()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'teacherId', 'teacherName', 'classId', 'className', 'subjectId', 'subjectName',
+          'semester', 'lessonNumber', 'chapter', 'lessonTitle', 'plannedWeek', 'periodsCount',
+          'status', 'completedDate', 'logEntryId', 'notes', 'updatedAt'
+        ]);
+    }
+
+    match /timetableSlots/{slotId} {
+      allow list: if true;
+      allow get, delete: if isValidId(slotId);
+      allow create: if isValidId(slotId) && isValidTimetableSlot(incoming()) && hasValidTimestampsOnCreate(incoming());
+      allow update: if isValidId(slotId) && isValidTimetableSlot(incoming()) && hasValidTimestampsOnUpdate(incoming(), existing()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'semester', 'dayOfWeek', 'period', 'classId', 'className',
+          'subjectId', 'subjectName', 'teacherId', 'teacherName', 'room', 'updatedAt'
+        ]);
+    }
+
+    match /logbookEntries/{entryId} {
+      allow list: if true;
+      allow get, delete: if isValidId(entryId);
+      allow create: if isValidId(entryId) && isValidLogbookEntry(incoming()) && hasValidTimestampsOnCreate(incoming());
+      allow update: if isValidId(entryId) && isValidLogbookEntry(incoming()) && hasValidTimestampsOnUpdate(incoming(), existing()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'semester', 'weekNumber', 'date', 'dayOfWeek', 'period', 'timetableSlotId',
+          'classId', 'className', 'subjectId', 'subjectName', 'teacherId', 'teacherName',
+          'teachingPlanId', 'lessonNumber', 'lessonTitle', 'totalStudents', 'absentCount',
+          'absentSummary', 'lessonRating', 'lessonScore', 'comment', 'homework', 'updatedAt'
+        ]);
+    }
+
+    match /attendanceRecords/{recordId} {
+      allow list: if true;
+      allow get, delete: if isValidId(recordId);
+      allow create: if isValidId(recordId) && isValidAttendanceRecord(incoming()) && hasValidTimestampsOnCreate(incoming());
+      allow update: if isValidId(recordId) && isValidAttendanceRecord(incoming()) && hasValidTimestampsOnUpdate(incoming(), existing()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'logEntryId', 'semester', 'weekNumber', 'date', 'period', 'classId', 'className',
+          'subjectId', 'subjectName', 'teacherId', 'studentId', 'studentCode', 'studentName',
+          'status', 'note', 'updatedAt'
+        ]);
+    }
+
+    match /periodicGrades/{gradeId} {
+      allow list: if true;
+      allow get, delete: if isValidId(gradeId);
+      allow create: if isValidId(gradeId) && isValidPeriodicGrade(incoming()) && hasValidTimestampsOnCreate(incoming());
+      allow update: if isValidId(gradeId) && isValidPeriodicGrade(incoming()) && hasValidTimestampsOnUpdate(incoming(), existing()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'semester', 'academicYear', 'studentId', 'studentCode', 'studentName',
+          'classId', 'className', 'subjectId', 'subjectName', 'teacherId',
+          'tx1', 'tx2', 'tx3', 'gk', 'ck', 'avgScore', 'rankLabel', 'teacherNote', 'updatedAt'
+        ]);
+    }
+  }
+}

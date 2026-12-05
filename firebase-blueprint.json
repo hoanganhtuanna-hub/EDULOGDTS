@@ -1,0 +1,280 @@
+{
+  "entities": {
+    "SchoolMeta": {
+      "title": "SchoolMeta",
+      "description": "Cấu hình chung của nhà trường, năm học, học kỳ hiện tại và trạng thái khởi tạo dữ liệu.",
+      "type": "object",
+      "properties": {
+        "schoolName": { "type": "string", "maxLength": 150, "description": "Tên trường học" },
+        "academicYear": { "type": "string", "maxLength": 20, "description": "Năm học (vd: 2025-2026)" },
+        "currentSemester": { "type": "string", "enum": ["HK1", "HK2"], "maxLength": 8, "description": "Học kỳ hiện tại" },
+        "currentWeek": { "type": "number", "description": "Tuần học hiện tại (1-35)" },
+        "seeded": { "type": "boolean", "description": "Đã khởi tạo dữ liệu mẫu hay chưa" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schoolName", "academicYear", "currentSemester", "currentWeek", "seeded", "createdAt", "updatedAt"]
+    },
+    "Teacher": {
+      "title": "Teacher",
+      "description": "Thông tin giáo viên giảng dạy và tổ bộ môn.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 24, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "maxLength": 100 },
+        "department": { "type": "string", "maxLength": 80 },
+        "primarySubject": { "type": "string", "maxLength": 60 },
+        "homeroomClass": { "type": "string", "maxLength": 32 },
+        "targetPeriodsPerWeek": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "fullName", "department", "primarySubject", "homeroomClass", "targetPeriodsPerWeek", "createdAt", "updatedAt"]
+    },
+    "SchoolClass": {
+      "title": "SchoolClass",
+      "description": "Thông tin lớp học.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 32 },
+        "gradeLevel": { "type": "number" },
+        "academicYear": { "type": "string", "maxLength": 20 },
+        "homeroomTeacherId": { "type": "string", "maxLength": 128 },
+        "homeroomTeacherName": { "type": "string", "maxLength": 100 },
+        "studentCount": { "type": "number" },
+        "room": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "gradeLevel", "academicYear", "homeroomTeacherId", "homeroomTeacherName", "studentCount", "room", "createdAt", "updatedAt"]
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "Danh mục môn học và số tiết phân phối chương trình.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 24, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 60 },
+        "department": { "type": "string", "maxLength": 80 },
+        "totalPeriodsHK1": { "type": "number" },
+        "totalPeriodsHK2": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "name", "department", "totalPeriodsHK1", "totalPeriodsHK2", "createdAt", "updatedAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Hồ sơ học sinh theo lớp (không lưu thông tin nhạy cảm cá nhân).",
+      "type": "object",
+      "properties": {
+        "studentCode": { "type": "string", "maxLength": 24, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "maxLength": 100 },
+        "classId": { "type": "string", "maxLength": 128 },
+        "className": { "type": "string", "maxLength": 32 },
+        "gender": { "type": "string", "enum": ["Nam", "Nữ"], "maxLength": 10 },
+        "conduct": { "type": "string", "enum": ["Tốt", "Khá", "Đạt", "Chưa đạt"], "maxLength": 20 },
+        "status": { "type": "string", "enum": ["active", "transferred"], "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentCode", "fullName", "classId", "className", "gender", "conduct", "status", "createdAt", "updatedAt"]
+    },
+    "TeachingPlan": {
+      "title": "TeachingPlan",
+      "description": "Kế hoạch giảng dạy chi tiết từng bài dạy theo phân phối chương trình.",
+      "type": "object",
+      "properties": {
+        "teacherId": { "type": "string", "maxLength": 128 },
+        "teacherName": { "type": "string", "maxLength": 100 },
+        "classId": { "type": "string", "maxLength": 128 },
+        "className": { "type": "string", "maxLength": 32 },
+        "subjectId": { "type": "string", "maxLength": 128 },
+        "subjectName": { "type": "string", "maxLength": 60 },
+        "semester": { "type": "string", "enum": ["HK1", "HK2"], "maxLength": 8 },
+        "lessonNumber": { "type": "number" },
+        "chapter": { "type": "string", "maxLength": 120 },
+        "lessonTitle": { "type": "string", "maxLength": 200 },
+        "plannedWeek": { "type": "number" },
+        "periodsCount": { "type": "number" },
+        "status": { "type": "string", "enum": ["planned", "in_progress", "completed"], "maxLength": 20 },
+        "completedDate": { "type": "string", "maxLength": 32 },
+        "logEntryId": { "type": "string", "maxLength": 128 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "teacherId", "teacherName", "classId", "className", "subjectId", "subjectName",
+        "semester", "lessonNumber", "chapter", "lessonTitle", "plannedWeek", "periodsCount",
+        "status", "completedDate", "logEntryId", "notes", "createdAt", "updatedAt"
+      ]
+    },
+    "TimetableSlot": {
+      "title": "TimetableSlot",
+      "description": "Phân công thời khóa biểu theo tuần.",
+      "type": "object",
+      "properties": {
+        "semester": { "type": "string", "enum": ["HK1", "HK2"], "maxLength": 8 },
+        "dayOfWeek": { "type": "number" },
+        "period": { "type": "number" },
+        "classId": { "type": "string", "maxLength": 128 },
+        "className": { "type": "string", "maxLength": 32 },
+        "subjectId": { "type": "string", "maxLength": 128 },
+        "subjectName": { "type": "string", "maxLength": 60 },
+        "teacherId": { "type": "string", "maxLength": 128 },
+        "teacherName": { "type": "string", "maxLength": 100 },
+        "room": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "semester", "dayOfWeek", "period", "classId", "className",
+        "subjectId", "subjectName", "teacherId", "teacherName", "room",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "LogbookEntry": {
+      "title": "LogbookEntry",
+      "description": "Bản ghi sổ đầu bài trực tuyến do giáo viên báo cáo sau tiết dạy.",
+      "type": "object",
+      "properties": {
+        "semester": { "type": "string", "enum": ["HK1", "HK2"], "maxLength": 8 },
+        "weekNumber": { "type": "number" },
+        "date": { "type": "string", "maxLength": 32 },
+        "dayOfWeek": { "type": "number" },
+        "period": { "type": "number" },
+        "timetableSlotId": { "type": "string", "maxLength": 128 },
+        "classId": { "type": "string", "maxLength": 128 },
+        "className": { "type": "string", "maxLength": 32 },
+        "subjectId": { "type": "string", "maxLength": 128 },
+        "subjectName": { "type": "string", "maxLength": 60 },
+        "teacherId": { "type": "string", "maxLength": 128 },
+        "teacherName": { "type": "string", "maxLength": 100 },
+        "teachingPlanId": { "type": "string", "maxLength": 128 },
+        "lessonNumber": { "type": "number" },
+        "lessonTitle": { "type": "string", "maxLength": 200 },
+        "totalStudents": { "type": "number" },
+        "absentCount": { "type": "number" },
+        "absentSummary": { "type": "string", "maxLength": 600 },
+        "lessonRating": { "type": "string", "enum": ["Tốt", "Khá", "Trung bình", "Yếu"], "maxLength": 20 },
+        "lessonScore": { "type": "number" },
+        "comment": { "type": "string", "maxLength": 500 },
+        "homework": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "semester", "weekNumber", "date", "dayOfWeek", "period", "timetableSlotId",
+        "classId", "className", "subjectId", "subjectName", "teacherId", "teacherName",
+        "teachingPlanId", "lessonNumber", "lessonTitle", "totalStudents", "absentCount",
+        "absentSummary", "lessonRating", "lessonScore", "comment", "homework",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Chi tiết chuyên cần từng học sinh phát sinh tự động từ sổ đầu bài.",
+      "type": "object",
+      "properties": {
+        "logEntryId": { "type": "string", "maxLength": 128 },
+        "semester": { "type": "string", "enum": ["HK1", "HK2"], "maxLength": 8 },
+        "weekNumber": { "type": "number" },
+        "date": { "type": "string", "maxLength": 32 },
+        "period": { "type": "number" },
+        "classId": { "type": "string", "maxLength": 128 },
+        "className": { "type": "string", "maxLength": 32 },
+        "subjectId": { "type": "string", "maxLength": 128 },
+        "subjectName": { "type": "string", "maxLength": 60 },
+        "teacherId": { "type": "string", "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentCode": { "type": "string", "maxLength": 24 },
+        "studentName": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "enum": ["excused", "unexcused", "late"], "maxLength": 20 },
+        "note": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "logEntryId", "semester", "weekNumber", "date", "period", "classId", "className",
+        "subjectId", "subjectName", "teacherId", "studentId", "studentCode", "studentName",
+        "status", "note", "createdAt", "updatedAt"
+      ]
+    },
+    "PeriodicGrade": {
+      "title": "PeriodicGrade",
+      "description": "Bảng điểm định kỳ theo học sinh, môn học và học kỳ.",
+      "type": "object",
+      "properties": {
+        "semester": { "type": "string", "enum": ["HK1", "HK2"], "maxLength": 8 },
+        "academicYear": { "type": "string", "maxLength": 20 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentCode": { "type": "string", "maxLength": 24 },
+        "studentName": { "type": "string", "maxLength": 100 },
+        "classId": { "type": "string", "maxLength": 128 },
+        "className": { "type": "string", "maxLength": 32 },
+        "subjectId": { "type": "string", "maxLength": 128 },
+        "subjectName": { "type": "string", "maxLength": 60 },
+        "teacherId": { "type": "string", "maxLength": 128 },
+        "tx1": { "type": "number" },
+        "tx2": { "type": "number" },
+        "tx3": { "type": "number" },
+        "gk": { "type": "number" },
+        "ck": { "type": "number" },
+        "avgScore": { "type": "number" },
+        "rankLabel": { "type": "string", "enum": ["Tốt", "Khá", "Đạt", "Chưa đạt", "Chưa có"], "maxLength": 20 },
+        "teacherNote": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "semester", "academicYear", "studentId", "studentCode", "studentName",
+        "classId", "className", "subjectId", "subjectName", "teacherId",
+        "tx1", "tx2", "tx3", "gk", "ck", "avgScore", "rankLabel", "teacherNote",
+        "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/schoolMeta/{metaId}": {
+      "schema": { "$ref": "#/entities/SchoolMeta" },
+      "description": "Cấu hình chung của nhà trường và học kỳ hiện tại."
+    },
+    "/teachers/{teacherId}": {
+      "schema": { "$ref": "#/entities/Teacher" },
+      "description": "Danh sách giáo viên."
+    },
+    "/classes/{classId}": {
+      "schema": { "$ref": "#/entities/SchoolClass" },
+      "description": "Danh sách lớp học."
+    },
+    "/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/Subject" },
+      "description": "Danh mục môn học."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Danh sách học sinh theo lớp."
+    },
+    "/teachingPlans/{planId}": {
+      "schema": { "$ref": "#/entities/TeachingPlan" },
+      "description": "Kế hoạch giảng dạy từng bài dạy theo phân phối chương trình."
+    },
+    "/timetableSlots/{slotId}": {
+      "schema": { "$ref": "#/entities/TimetableSlot" },
+      "description": "Thời khóa biểu các lớp và giáo viên."
+    },
+    "/logbookEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/LogbookEntry" },
+      "description": "Nhật ký sổ đầu bài trực tuyến."
+    },
+    "/attendanceRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Bản ghi chuyên cần chi tiết của học sinh."
+    },
+    "/periodicGrades/{gradeId}": {
+      "schema": { "$ref": "#/entities/PeriodicGrade" },
+      "description": "Bảng điểm định kỳ học sinh theo môn học."
+    }
+  }
+}
