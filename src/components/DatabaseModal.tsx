@@ -3,6 +3,7 @@ import { Database, Download, RefreshCw, Terminal, X } from 'lucide-react';
 import { saveAs } from 'file-saver';
 import { firebaseConfig } from '../lib/firebase';
 import { EducationDataset, seedDatabase, updateSchoolMeta } from '../lib/firestoreService';
+import { formatActionError, useDialog } from './DialogProvider';
 
 interface DatabaseModalProps {
   dataset: EducationDataset;
@@ -11,8 +12,8 @@ interface DatabaseModalProps {
 }
 
 export function DatabaseModal({ dataset, onClose, onRefresh }: DatabaseModalProps) {
+  const { notify, confirm } = useDialog();
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const [schoolName, setSchoolName] = useState(dataset.schoolMeta.schoolName);
   const [academicYear, setAcademicYear] = useState(dataset.schoolMeta.academicYear);
   const [currentWeek, setCurrentWeek] = useState(dataset.schoolMeta.currentWeek);
@@ -35,29 +36,71 @@ export function DatabaseModal({ dataset, onClose, onRefresh }: DatabaseModalProp
       setBusy(true);
       await updateSchoolMeta({ schoolName, academicYear, currentWeek });
       await onRefresh();
-      setMessage('Đã cập nhật cấu hình năm học & tuần học hiện tại.');
+      await notify({
+        variant: 'success',
+        title: 'Đã lưu cấu hình trường',
+        message: `Đã cập nhật tên trường "${schoolName}", năm học ${academicYear} và Tuần ${currentWeek}.`,
+      });
+    } catch (err) {
+      await notify({
+        variant: 'error',
+        title: 'Không thể lưu cấu hình trường',
+        message: formatActionError(err),
+      });
     } finally {
       setBusy(false);
     }
   };
 
   const handleResetSeed = async () => {
+    const ok = await confirm({
+      title: 'Khởi tạo lại toàn bộ CSDL Firestore?',
+      message:
+        'Thao tác này sẽ đặt lại toàn bộ dữ liệu trên Cloud Firestore về bộ dữ liệu chuẩn ban đầu. Các thay đổi hiện tại chưa sao lưu sẽ bị ghi đè.',
+      confirmText: 'Xác nhận đặt lại CSDL',
+      destructive: true,
+    });
+    if (!ok) return;
+
     try {
       setBusy(true);
       const res = await seedDatabase(true);
       await onRefresh();
-      setMessage(`Đã khởi tạo lại toàn bộ CSDL Cloud Firestore (${res.inserted} bản ghi).`);
+      await notify({
+        variant: 'success',
+        title: 'Đã khởi tạo lại CSDL Cloud Firestore',
+        message: `Đã nạp lại thành công toàn bộ ${res.inserted} bản ghi dữ liệu chuẩn lên Cloud Firestore.`,
+      });
+    } catch (err) {
+      await notify({
+        variant: 'error',
+        title: 'Không thể đặt lại CSDL',
+        message: formatActionError(err),
+      });
     } finally {
       setBusy(false);
     }
   };
 
-  const handleExportJson = () => {
-    const blob = new Blob([JSON.stringify(dataset, null, 2)], {
-      type: 'application/json;charset=utf-8',
-    });
-    saveAs(blob, `edulog-firestore-backup-${new Date().toISOString().slice(0, 10)}.json`);
-    setMessage('Đã tải xuống bản sao lưu JSON toàn bộ dữ liệu Firestore.');
+  const handleExportJson = async () => {
+    try {
+      const filename = `edulog-firestore-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      const blob = new Blob([JSON.stringify(dataset, null, 2)], {
+        type: 'application/json;charset=utf-8',
+      });
+      saveAs(blob, filename);
+      await notify({
+        variant: 'success',
+        title: 'Đã xuất bản sao lưu JSON',
+        message: `Tệp sao lưu toàn bộ dữ liệu Firestore (${filename}) đã được tải xuống.`,
+      });
+    } catch (err) {
+      await notify({
+        variant: 'error',
+        title: 'Không thể sao lưu JSON',
+        message: formatActionError(err),
+      });
+    }
   };
 
   return (
@@ -78,12 +121,6 @@ export function DatabaseModal({ dataset, onClose, onRefresh }: DatabaseModalProp
             <X className="w-4 h-4" />
           </button>
         </div>
-
-        {message && (
-          <div className="bg-emerald-50 border border-emerald-200 rounded px-3.5 py-2.5 text-xs text-emerald-800">
-            {message}
-          </div>
-        )}
 
         {/* School Meta Config */}
         <div className="border border-slate-200 rounded-md p-4 space-y-3">

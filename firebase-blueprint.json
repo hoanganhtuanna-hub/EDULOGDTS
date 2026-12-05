@@ -10,10 +10,11 @@
         "currentSemester": { "type": "string", "enum": ["HK1", "HK2"], "maxLength": 8, "description": "Học kỳ hiện tại" },
         "currentWeek": { "type": "number", "description": "Tuần học hiện tại (1-35)" },
         "seeded": { "type": "boolean", "description": "Đã khởi tạo dữ liệu mẫu hay chưa" },
+        "logoDataUrl": { "type": "string", "maxLength": 200000, "description": "Logo trường dạng PNG Data URL tối ưu cho webapp và icon màn hình chính" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["schoolName", "academicYear", "currentSemester", "currentWeek", "seeded", "createdAt", "updatedAt"]
+      "required": ["schoolName", "academicYear", "currentSemester", "currentWeek", "seeded", "logoDataUrl", "createdAt", "updatedAt"]
     },
     "Department": {
       "title": "Department",

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, ClipboardCheck, Trash2, UserCheck, UserX } from 'lucide-react';
+import { ClipboardCheck, Trash2, UserCheck, UserX } from 'lucide-react';
 import {
   AbsentStudentInput,
   EducationDataset,
@@ -11,9 +11,11 @@ import {
   AttendanceStatus,
   BLUEPRINT_LIMITS,
   LessonRating,
+  LogbookEntry,
   TimetableSlot,
   getDayLabel,
 } from '../types/education';
+import { formatActionError, useDialog } from './DialogProvider';
 import { ExportButtons } from './ExportButtons';
 
 interface LogbookViewProps {
@@ -63,8 +65,8 @@ export function LogbookView({
     Record<string, { status: AttendanceStatus; note: string }>
   >({});
 
+  const { notify, confirm } = useDialog();
   const [submitting, setSubmitting] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
   const [historyClassFilter, setHistoryClassFilter] = useState<string>('all');
   const [historyTeacherFilter, setHistoryTeacherFilter] = useState<string>('all');
 
@@ -190,21 +192,50 @@ export function LogbookView({
       setAbsentMap({});
       setComment('');
       setHomework('');
-      setFeedback(
-        `Đã ghi Sổ đầu bài lớp ${cls.name} (${sub.name}) và tự động cập nhật tiến độ bài dạy + chuyên cần.`,
-      );
-      setTimeout(() => setFeedback(null), 6000);
+      await notify({
+        variant: 'success',
+        title: 'Đã ghi Sổ đầu bài trực tuyến',
+        message: `Đã lưu báo cáo tiết dạy lớp ${cls.name} (${sub.name}) và tự động cập nhật tiến độ bài dạy cùng tổng hợp chuyên cần.`,
+        detail: `Bài dạy: ${lessonTitle} · Xếp loại: ${lessonRating} (${lessonScore.toFixed(1)} điểm) · Vắng/muộn: ${absentees.length} HS`,
+      });
+    } catch (err) {
+      await notify({
+        variant: 'error',
+        title: 'Không thể lưu Sổ đầu bài',
+        message: formatActionError(err),
+      });
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleDeleteEntry = async (entryId: string) => {
+  const handleDeleteEntry = async (entry: LogbookEntry) => {
+    const ok = await confirm({
+      title: 'Xác nhận xóa bản ghi Sổ đầu bài',
+      message: `Bạn có chắc muốn xóa bản ghi "${entry.lessonTitle}" (${entry.className} · ${entry.subjectName} · ngày ${entry.date}) và các lượt điểm danh đi kèm?`,
+      confirmText: 'Xác nhận xóa',
+      destructive: true,
+    });
+    if (!ok) return;
+
     const linkedAttIds = attendanceRecords
-      .filter((a) => a.logEntryId === entryId)
+      .filter((a) => a.logEntryId === entry.id)
       .map((a) => a.id);
-    await deleteLogbookEntry(entryId, linkedAttIds);
-    await onRefresh();
+    try {
+      await deleteLogbookEntry(entry.id, linkedAttIds);
+      await onRefresh();
+      await notify({
+        variant: 'success',
+        title: 'Đã xóa bản ghi Sổ đầu bài',
+        message: `Đã xóa tiết dạy "${entry.lessonTitle}" (lớp ${entry.className}) và cập nhật lại số liệu chuyên cần.`,
+      });
+    } catch (err) {
+      await notify({
+        variant: 'error',
+        title: 'Không thể xóa bản ghi Sổ đầu bài',
+        message: formatActionError(err),
+      });
+    }
   };
 
   const filteredLogs = logbookEntries.filter((l) => {
@@ -234,13 +265,6 @@ export function LogbookView({
           }
         />
       </div>
-
-      {feedback && (
-        <div className="bg-emerald-50 border border-emerald-200 rounded-lg px-4 py-3 flex items-center gap-2.5 text-sm text-emerald-800">
-          <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-700" />
-          <span>{feedback}</span>
-        </div>
-      )}
 
       {/* Online Entry Form */}
       <form
@@ -656,7 +680,7 @@ export function LogbookView({
                     <td className="py-3 px-4 text-right">
                       <button
                         type="button"
-                        onClick={() => handleDeleteEntry(log.id)}
+                        onClick={() => handleDeleteEntry(log)}
                         className="text-slate-400 hover:text-red-600 cursor-pointer"
                         title="Xóa bản ghi sổ đầu bài"
                       >

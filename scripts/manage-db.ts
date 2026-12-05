@@ -80,6 +80,7 @@ async function seedAll(forceReset = false) {
         currentSemester: bundle.schoolMeta.currentSemester,
         currentWeek: bundle.schoolMeta.currentWeek,
         seeded: true,
+        logoDataUrl: bundle.schoolMeta.logoDataUrl ?? '',
       },
     },
   ];

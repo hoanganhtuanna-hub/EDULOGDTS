@@ -7,6 +7,7 @@ import {
 } from '../lib/firestoreService';
 import { exportTeachingPlans } from '../lib/exportService';
 import { BLUEPRINT_LIMITS, PlanStatus, TeachingPlan } from '../types/education';
+import { formatActionError, useDialog } from './DialogProvider';
 import { ExportButtons } from './ExportButtons';
 
 interface TeachingPlanViewProps {
@@ -19,6 +20,7 @@ export function TeachingPlanView({ dataset, onRefresh }: TeachingPlanViewProps) 
   const semester = schoolMeta.currentSemester;
   const currentWeek = schoolMeta.currentWeek;
 
+  const { notify, confirm } = useDialog();
   const [teacherFilter, setTeacherFilter] = useState<string>('all');
   const [classFilter, setClassFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | PlanStatus | 'behind'>('all');
@@ -116,6 +118,8 @@ export function TeachingPlanView({ dataset, onRefresh }: TeachingPlanViewProps) 
     const cls = classes.find((c) => c.id === formState.classId);
     const sub = subjects.find((s) => s.id === formState.subjectId);
     if (!tch || !cls || !sub || !formState.lessonTitle.trim()) return;
+    const isEdit = Boolean(formState.id);
+    const title = formState.lessonTitle.trim();
 
     try {
       setSaving(true);
@@ -143,26 +147,77 @@ export function TeachingPlanView({ dataset, onRefresh }: TeachingPlanViewProps) 
       });
       await onRefresh();
       setModalOpen(false);
+      await notify({
+        variant: 'success',
+        title: isEdit ? 'Đã cập nhật bài dạy' : 'Đã thêm bài dạy mới',
+        message: `Bài "${title}" (Tiết PPCT ${formState.lessonNumber} · Lớp ${cls.name} · ${sub.name}) đã được lưu.`,
+      });
+    } catch (err) {
+      await notify({
+        variant: 'error',
+        title: 'Không thể lưu bài dạy',
+        message: formatActionError(err),
+      });
     } finally {
       setSaving(false);
     }
   };
 
   const handleQuickStatus = async (plan: TeachingPlan, nextStatus: PlanStatus) => {
-    await saveTeachingPlan({
-      ...plan,
-      status: nextStatus,
-      completedDate:
-        nextStatus === 'completed'
-          ? plan.completedDate || new Date().toISOString().slice(0, 10)
-          : '',
-    });
-    await onRefresh();
+    const statusLabel =
+      nextStatus === 'completed'
+        ? 'Đã hoàn thành'
+        : nextStatus === 'in_progress'
+        ? 'Đang dạy'
+        : 'Chưa dạy';
+    try {
+      await saveTeachingPlan({
+        ...plan,
+        status: nextStatus,
+        completedDate:
+          nextStatus === 'completed'
+            ? plan.completedDate || new Date().toISOString().slice(0, 10)
+            : '',
+      });
+      await onRefresh();
+      await notify({
+        variant: 'success',
+        title: 'Đã cập nhật tiến độ bài dạy',
+        message: `Bài "${plan.lessonTitle}" (Lớp ${plan.className}) đã chuyển sang trạng thái "${statusLabel}".`,
+      });
+    } catch (err) {
+      await notify({
+        variant: 'error',
+        title: 'Không thể cập nhật trạng thái',
+        message: formatActionError(err),
+      });
+    }
   };
 
-  const handleDelete = async (planId: string) => {
-    await deleteTeachingPlan(planId);
-    await onRefresh();
+  const handleDelete = async (plan: TeachingPlan) => {
+    const ok = await confirm({
+      title: 'Xác nhận xóa bài dạy',
+      message: `Bạn có chắc muốn xóa bài dạy "${plan.lessonTitle}" (Tiết ${plan.lessonNumber} · Lớp ${plan.className}) khỏi kế hoạch giảng dạy?`,
+      confirmText: 'Xác nhận xóa',
+      destructive: true,
+    });
+    if (!ok) return;
+
+    try {
+      await deleteTeachingPlan(plan.id);
+      await onRefresh();
+      await notify({
+        variant: 'success',
+        title: 'Đã xóa bài dạy',
+        message: `Bài dạy "${plan.lessonTitle}" đã được xóa khỏi kế hoạch giảng dạy.`,
+      });
+    } catch (err) {
+      await notify({
+        variant: 'error',
+        title: 'Không thể xóa bài dạy',
+        message: formatActionError(err),
+      });
+    }
   };
 
   return (
@@ -344,7 +399,7 @@ export function TeachingPlanView({ dataset, onRefresh }: TeachingPlanViewProps) 
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleDelete(plan.id)}
+                            onClick={() => handleDelete(plan)}
                             className="text-slate-400 hover:text-red-600 cursor-pointer"
                             title="Xóa bài dạy"
                           >

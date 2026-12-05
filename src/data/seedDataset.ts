@@ -35,6 +35,7 @@ export function buildSeedBundle(): SeedBundle {
     currentSemester: 'HK1',
     currentWeek: 10,
     seeded: true,
+    logoDataUrl: '',
   };
 
   const departments: Department[] = [

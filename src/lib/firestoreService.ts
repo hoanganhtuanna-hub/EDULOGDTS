@@ -53,6 +53,7 @@ const DEFAULT_META: SchoolMeta = {
   currentSemester: 'HK1',
   currentWeek: 10,
   seeded: false,
+  logoDataUrl: '',
 };
 
 async function fetchCollection<T>(colName: string, maxRows = 500): Promise<T[]> {
@@ -81,6 +82,7 @@ export async function loadAllEducationData(): Promise<EducationDataset> {
         currentSemester: data.currentSemester === 'HK2' ? 'HK2' : 'HK1',
         currentWeek: Number(data.currentWeek ?? 10),
         seeded: Boolean(data.seeded),
+        logoDataUrl: String(data.logoDataUrl ?? ''),
       };
     }
   } catch (error) {
@@ -142,6 +144,7 @@ export async function updateSchoolMeta(
         currentSemester: updates.currentSemester ?? DEFAULT_META.currentSemester,
         currentWeek: Math.max(1, Math.min(35, Number(updates.currentWeek ?? DEFAULT_META.currentWeek))),
         seeded: Boolean(updates.seeded ?? false),
+        logoDataUrl: sanitizeText(updates.logoDataUrl ?? '', 200000),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -153,6 +156,10 @@ export async function updateSchoolMeta(
         currentSemester: updates.currentSemester ?? data.currentSemester,
         currentWeek: Math.max(1, Math.min(35, Number(updates.currentWeek ?? data.currentWeek))),
         seeded: updates.seeded ?? Boolean(data.seeded),
+        logoDataUrl:
+          updates.logoDataUrl !== undefined
+            ? sanitizeText(updates.logoDataUrl, 200000)
+            : String(data.logoDataUrl ?? ''),
         updatedAt: serverTimestamp(),
       });
     }
@@ -185,6 +192,7 @@ export async function seedDatabase(overwrite = false): Promise<{ inserted: numbe
         currentSemester: bundle.schoolMeta.currentSemester,
         currentWeek: bundle.schoolMeta.currentWeek,
         seeded: true,
+        logoDataUrl: bundle.schoolMeta.logoDataUrl ?? '',
       },
     });
 

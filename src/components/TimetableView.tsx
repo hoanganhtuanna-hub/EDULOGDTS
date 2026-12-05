@@ -3,6 +3,7 @@ import { Calendar, ClipboardEdit, Plus, Trash2, X } from 'lucide-react';
 import { EducationDataset, deleteTimetableSlot, saveTimetableSlot } from '../lib/firestoreService';
 import { exportTimetable } from '../lib/exportService';
 import { TimetableSlot, getDayLabel } from '../types/education';
+import { formatActionError, useDialog } from './DialogProvider';
 import { ExportButtons } from './ExportButtons';
 
 interface TimetableViewProps {
@@ -18,6 +19,7 @@ export function TimetableView({ dataset, onRefresh, onOpenLogbookFromSlot }: Tim
   const { schoolMeta, classes, teachers, subjects, timetableSlots } = dataset;
   const semester = schoolMeta.currentSemester;
 
+  const { notify, confirm } = useDialog();
   const [mode, setMode] = useState<'class' | 'teacher'>('class');
   const [selectedClassId, setSelectedClassId] = useState<string>(classes[0]?.id ?? '');
   const [selectedTeacherId, setSelectedTeacherId] = useState<string>(teachers[0]?.id ?? '');
@@ -95,14 +97,46 @@ export function TimetableView({ dataset, onRefresh, onOpenLogbookFromSlot }: Tim
       });
       await onRefresh();
       setModalOpen(false);
+      await notify({
+        variant: 'success',
+        title: 'Đã lưu phân công Thời khóa biểu',
+        message: `Đã xếp ${sub.name} · Lớp ${cls.name} (${getDayLabel(formState.dayOfWeek)}, Tiết ${formState.period}) cho GV ${tch.fullName}.`,
+      });
+    } catch (err) {
+      await notify({
+        variant: 'error',
+        title: 'Không thể lưu tiết Thời khóa biểu',
+        message: formatActionError(err),
+      });
     } finally {
       setSaving(false);
     }
   };
 
-  const handleDeleteSlot = async (slotId: string) => {
-    await deleteTimetableSlot(slotId);
-    await onRefresh();
+  const handleDeleteSlot = async (slot: TimetableSlot) => {
+    const ok = await confirm({
+      title: 'Xác nhận xóa tiết Thời khóa biểu',
+      message: `Bạn có chắc muốn xóa tiết ${slot.period} (${getDayLabel(slot.dayOfWeek)}) · ${slot.subjectName} · Lớp ${slot.className}?`,
+      confirmText: 'Xác nhận xóa',
+      destructive: true,
+    });
+    if (!ok) return;
+
+    try {
+      await deleteTimetableSlot(slot.id);
+      await onRefresh();
+      await notify({
+        variant: 'success',
+        title: 'Đã xóa tiết Thời khóa biểu',
+        message: `Đã gỡ tiết ${slot.period} (${getDayLabel(slot.dayOfWeek)}) môn ${slot.subjectName} khỏi thời khóa biểu.`,
+      });
+    } catch (err) {
+      await notify({
+        variant: 'error',
+        title: 'Không thể xóa tiết Thời khóa biểu',
+        message: formatActionError(err),
+      });
+    }
   };
 
   return (
@@ -237,7 +271,7 @@ export function TimetableView({ dataset, onRefresh, onOpenLogbookFromSlot }: Tim
                                   </span>
                                   <button
                                     type="button"
-                                    onClick={() => handleDeleteSlot(slot.id)}
+                                    onClick={() => handleDeleteSlot(slot)}
                                     className="text-slate-400 hover:text-red-600 cursor-pointer"
                                     title="Xóa tiết này"
                                   >

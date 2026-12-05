@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FileSpreadsheet, FileText } from 'lucide-react';
 import { ExportFormat } from '../lib/exportService';
+import { formatActionError, useDialog } from './DialogProvider';
 
 interface ExportButtonsProps {
   onExport: (format: ExportFormat) => Promise<void> | void;
@@ -15,12 +16,27 @@ export function ExportButtons({
   wordLabel = 'Xuất Word (.docx)',
   compact = false,
 }: ExportButtonsProps) {
+  const { notify } = useDialog();
   const [busy, setBusy] = useState<ExportFormat | null>(null);
 
   const handle = async (format: ExportFormat) => {
     try {
       setBusy(format);
       await onExport(format);
+      await notify({
+        variant: 'success',
+        title: format === 'xlsx' ? 'Đã xuất báo cáo Excel (.xlsx)' : 'Đã xuất báo cáo Word (.docx)',
+        message:
+          format === 'xlsx'
+            ? 'Tệp bảng tính Excel (.xlsx) đã được tạo và tải xuống thiết bị của bạn.'
+            : 'Tệp văn bản Word (.docx) đã được tạo và tải xuống thiết bị của bạn.',
+      });
+    } catch (err) {
+      await notify({
+        variant: 'error',
+        title: 'Không thể xuất tệp báo cáo',
+        message: formatActionError(err),
+      });
     } finally {
       setBusy(null);
     }

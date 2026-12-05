@@ -27,6 +27,7 @@ export interface SchoolMeta {
   currentSemester: Semester;
   currentWeek: number;
   seeded: boolean;
+  logoDataUrl: string;
 }
 
 export interface Department {

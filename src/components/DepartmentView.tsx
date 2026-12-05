@@ -18,6 +18,7 @@ import {
 } from '../lib/firestoreService';
 import { exportDepartments } from '../lib/exportService';
 import { BLUEPRINT_LIMITS, Department, Teacher } from '../types/education';
+import { formatActionError, useDialog } from './DialogProvider';
 import { ExportButtons } from './ExportButtons';
 
 interface DepartmentViewProps {
@@ -32,6 +33,7 @@ export function DepartmentView({
   onSelectTeacher,
 }: DepartmentViewProps) {
   const { schoolMeta, departments, teachers, subjects, classes } = dataset;
+  const { notify, confirm } = useDialog();
 
   // Add/Edit Department modal state
   const [deptModalOpen, setDeptModalOpen] = useState(false);
@@ -44,9 +46,6 @@ export function DepartmentView({
     subjectFocus: '',
     description: '',
   });
-
-  // Delete confirmation modal state
-  const [confirmDeleteDept, setConfirmDeleteDept] = useState<Department | null>(null);
 
   // Manage Teachers inside a Department modal state
   const [managingDeptId, setManagingDeptId] = useState<string | null>(null);
@@ -103,6 +102,8 @@ export function DepartmentView({
   const handleSaveDept = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!deptForm.code.trim() || !deptForm.name.trim()) return;
+    const isEdit = Boolean(editingDept);
+    const savedName = deptForm.name.trim();
     try {
       setDeptSaving(true);
       await saveDepartment(
@@ -119,21 +120,52 @@ export function DepartmentView({
       );
       await onRefresh();
       setDeptModalOpen(false);
+      await notify({
+        variant: 'success',
+        title: isEdit ? 'Đã cập nhật tổ chuyên môn' : 'Đã thêm tổ chuyên môn mới',
+        message: isEdit
+          ? `Thông tin tổ "${savedName}" đã được cập nhật thành công.`
+          : `Tổ chuyên môn "${savedName}" đã được tạo và lưu vào hệ thống.`,
+      });
+    } catch (err) {
+      await notify({
+        variant: 'error',
+        title: 'Không thể lưu tổ chuyên môn',
+        message: formatActionError(err),
+      });
     } finally {
       setDeptSaving(false);
     }
   };
 
-  const handleConfirmDeleteDept = async () => {
-    if (!confirmDeleteDept) return;
+  const handleRequestDeleteDept = async (dept: Department) => {
+    const ok = await confirm({
+      title: `Xác nhận xóa ${dept.name}`,
+      message:
+        'Bạn có chắc chắn muốn xóa tổ chuyên môn này? Các giáo viên hiện thuộc tổ sẽ được chuyển sang trạng thái "Chưa phân tổ" để bạn phân công lại sau.',
+      confirmText: 'Xác nhận xóa',
+      destructive: true,
+    });
+    if (!ok) return;
+
     try {
       setDeptSaving(true);
-      await deleteDepartment(confirmDeleteDept.id, confirmDeleteDept.name, teachers);
+      await deleteDepartment(dept.id, dept.name, teachers);
       await onRefresh();
-      setConfirmDeleteDept(null);
-      if (managingDeptId === confirmDeleteDept.id) {
+      if (managingDeptId === dept.id) {
         setManagingDeptId(null);
       }
+      await notify({
+        variant: 'success',
+        title: 'Đã xóa tổ chuyên môn',
+        message: `Tổ "${dept.name}" đã được xóa khỏi danh sách.`,
+      });
+    } catch (err) {
+      await notify({
+        variant: 'error',
+        title: 'Không thể xóa tổ chuyên môn',
+        message: formatActionError(err),
+      });
     } finally {
       setDeptSaving(false);
     }
@@ -180,19 +212,35 @@ export function DepartmentView({
   const handleSaveTeacherInDept = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!managingDept || !teacherForm.code.trim() || !teacherForm.fullName.trim()) return;
+    const isEdit = Boolean(editingTeacher);
+    const teacherName = teacherForm.fullName.trim();
+    const deptName = managingDept.name;
     try {
       setTeacherSaving(true);
       await saveTeacher({
         id: editingTeacher?.id,
         code: teacherForm.code,
         fullName: teacherForm.fullName,
-        department: managingDept.name,
+        department: deptName,
         primarySubject: teacherForm.primarySubject,
         homeroomClass: teacherForm.homeroomClass,
         targetPeriodsPerWeek: teacherForm.targetPeriodsPerWeek,
       });
       await onRefresh();
       resetTeacherForm();
+      await notify({
+        variant: 'success',
+        title: isEdit ? 'Đã cập nhật giáo viên' : 'Đã thêm giáo viên mới',
+        message: isEdit
+          ? `Hồ sơ giáo viên ${teacherName} (${deptName}) đã được cập nhật.`
+          : `Giáo viên ${teacherName} đã được thêm mới vào ${deptName}.`,
+      });
+    } catch (err) {
+      await notify({
+        variant: 'error',
+        title: 'Không thể lưu thông tin giáo viên',
+        message: formatActionError(err),
+      });
     } finally {
       setTeacherSaving(false);
     }
@@ -210,12 +258,31 @@ export function DepartmentView({
       });
       await onRefresh();
       setExistingTeacherToAdd('');
+      await notify({
+        variant: 'success',
+        title: 'Đã điều chuyển giáo viên',
+        message: `Giáo viên ${target.fullName} đã được chuyển vào ${managingDept.name}.`,
+      });
+    } catch (err) {
+      await notify({
+        variant: 'error',
+        title: 'Không thể điều chuyển giáo viên',
+        message: formatActionError(err),
+      });
     } finally {
       setTeacherSaving(false);
     }
   };
 
   const handleRemoveFromDept = async (teacher: Teacher) => {
+    const ok = await confirm({
+      title: `Gỡ ${teacher.fullName} khỏi tổ?`,
+      message: `Giáo viên ${teacher.fullName} sẽ được chuyển sang trạng thái "Chưa phân tổ" (dữ liệu giảng dạy vẫn giữ nguyên).`,
+      confirmText: 'Gỡ khỏi tổ',
+      destructive: true,
+    });
+    if (!ok) return;
+
     try {
       setTeacherSaving(true);
       await saveTeacher({
@@ -223,19 +290,49 @@ export function DepartmentView({
         department: 'Chưa phân tổ',
       });
       await onRefresh();
+      await notify({
+        variant: 'success',
+        title: 'Đã gỡ giáo viên khỏi tổ',
+        message: `Giáo viên ${teacher.fullName} hiện đang ở trạng thái "Chưa phân tổ".`,
+      });
+    } catch (err) {
+      await notify({
+        variant: 'error',
+        title: 'Không thể gỡ giáo viên',
+        message: formatActionError(err),
+      });
     } finally {
       setTeacherSaving(false);
     }
   };
 
-  const handleDeleteTeacherCompletely = async (teacherId: string) => {
+  const handleDeleteTeacherCompletely = async (teacher: Teacher) => {
+    const ok = await confirm({
+      title: `Xác nhận xóa giáo viên ${teacher.fullName}`,
+      message: `Bạn có chắc chắn muốn xóa vĩnh viễn giáo viên ${teacher.code} · ${teacher.fullName} khỏi hệ thống?`,
+      confirmText: 'Xác nhận xóa',
+      destructive: true,
+    });
+    if (!ok) return;
+
     try {
       setTeacherSaving(true);
-      await deleteTeacher(teacherId);
+      await deleteTeacher(teacher.id);
       await onRefresh();
-      if (editingTeacher?.id === teacherId) {
+      if (editingTeacher?.id === teacher.id) {
         resetTeacherForm();
       }
+      await notify({
+        variant: 'success',
+        title: 'Đã xóa giáo viên',
+        message: `Đã xóa giáo viên ${teacher.fullName} khỏi hệ thống.`,
+      });
+    } catch (err) {
+      await notify({
+        variant: 'error',
+        title: 'Không thể xóa giáo viên',
+        message: formatActionError(err),
+      });
     } finally {
       setTeacherSaving(false);
     }
@@ -406,7 +503,7 @@ export function DepartmentView({
                           </button>
                           <button
                             type="button"
-                            onClick={() => setConfirmDeleteDept(dept)}
+                            onClick={() => handleRequestDeleteDept(dept)}
                             className="p-1.5 text-slate-400 hover:text-red-600 transition-colors cursor-pointer"
                             title="Xóa tổ chuyên môn"
                           >
@@ -442,8 +539,21 @@ export function DepartmentView({
                   onChange={async (e) => {
                     const deptName = e.target.value;
                     if (!deptName) return;
-                    await saveTeacher({ ...t, department: deptName });
-                    await onRefresh();
+                    try {
+                      await saveTeacher({ ...t, department: deptName });
+                      await onRefresh();
+                      await notify({
+                        variant: 'success',
+                        title: 'Đã phân công tổ chuyên môn',
+                        message: `Giáo viên ${t.fullName} đã được phân công vào ${deptName}.`,
+                      });
+                    } catch (err) {
+                      await notify({
+                        variant: 'error',
+                        title: 'Không thể phân công giáo viên',
+                        message: formatActionError(err),
+                      });
+                    }
                   }}
                   className="border border-slate-200 rounded px-2.5 py-1 text-xs bg-white"
                 >
@@ -571,38 +681,6 @@ export function DepartmentView({
         </div>
       )}
 
-      {/* Delete Department Confirmation Modal */}
-      {confirmDeleteDept && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-lg max-w-md w-full p-6 space-y-4">
-            <h3 className="text-base font-semibold text-slate-900">
-              Xác nhận xóa {confirmDeleteDept.name}
-            </h3>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Bạn có chắc chắn muốn xóa tổ chuyên môn này? Các giáo viên hiện thuộc tổ sẽ được
-              chuyển sang trạng thái &ldquo;Chưa phân tổ&rdquo; để bạn phân công lại sau.
-            </p>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setConfirmDeleteDept(null)}
-                className="px-4 py-2 text-xs font-medium text-slate-700 border border-slate-200 rounded-md hover:bg-slate-50 cursor-pointer"
-              >
-                Hủy
-              </button>
-              <button
-                type="button"
-                disabled={deptSaving}
-                onClick={handleConfirmDeleteDept}
-                className="px-4 py-2 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded-md disabled:opacity-50 cursor-pointer"
-              >
-                {deptSaving ? 'Đang xóa...' : 'Xác nhận xóa'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Manage Teachers Inside Department Modal */}
       {managingDept && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
@@ -680,7 +758,7 @@ export function DepartmentView({
                             <button
                               type="button"
                               disabled={teacherSaving}
-                              onClick={() => handleDeleteTeacherCompletely(m.id)}
+                              onClick={() => handleDeleteTeacherCompletely(m)}
                               className="text-slate-400 hover:text-red-600 cursor-pointer"
                               title="Xóa giáo viên"
                             >

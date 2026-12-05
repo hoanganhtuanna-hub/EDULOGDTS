@@ -21,6 +21,7 @@ import {
   computeSubjectAverage,
   formatScoreDisplay,
 } from '../types/education';
+import { formatActionError, useDialog } from './DialogProvider';
 import { ExportButtons } from './ExportButtons';
 
 interface AttendanceAndGradesViewProps {
@@ -43,6 +44,7 @@ export function AttendanceAndGradesView({ dataset, onRefresh }: AttendanceAndGra
   } = dataset;
   const semester = schoolMeta.currentSemester;
 
+  const { notify } = useDialog();
   const [activeTab, setActiveTab] = useState<'attendance' | 'grades' | 'final'>('attendance');
   const [classFilter, setClassFilter] = useState<string>(classes[0]?.id ?? 'all');
   const [subjectFilter, setSubjectFilter] = useState<string>(subjects[0]?.id ?? '');
@@ -164,15 +166,46 @@ export function AttendanceAndGradesView({ dataset, onRefresh }: AttendanceAndGra
     try {
       setSavingStudentId(studentId);
       await savePeriodicGrade(row);
+      setDraftGrades((prev) => {
+        const next = { ...prev };
+        delete next[`${studentId}_${activeSubjectId}`];
+        return next;
+      });
       await onRefresh();
+      await notify({
+        variant: 'success',
+        title: 'Đã lưu điểm định kỳ',
+        message: `Đã lưu bảng điểm môn ${row.subjectName} của học sinh ${row.studentName} (Lớp ${row.className}).`,
+        detail: `ĐTB môn: ${formatScoreDisplay(row.avgScore)} · Xếp loại: ${row.rankLabel}`,
+      });
+    } catch (err) {
+      await notify({
+        variant: 'error',
+        title: 'Không thể lưu điểm định kỳ',
+        message: formatActionError(err),
+      });
     } finally {
       setSavingStudentId(null);
     }
   };
 
   const handleConductChange = async (studentId: string, conduct: ConductLevel) => {
-    await saveStudentConduct(studentId, conduct);
-    await onRefresh();
+    const stu = students.find((s) => s.id === studentId);
+    try {
+      await saveStudentConduct(studentId, conduct);
+      await onRefresh();
+      await notify({
+        variant: 'success',
+        title: 'Đã cập nhật hạnh kiểm',
+        message: `Hạnh kiểm của học sinh ${stu?.fullName ?? studentId} đã được cập nhật thành "${conduct}".`,
+      });
+    } catch (err) {
+      await notify({
+        variant: 'error',
+        title: 'Không thể cập nhật hạnh kiểm',
+        message: formatActionError(err),
+      });
+    }
   };
 
   const gradesForExport = studentsForGrades.map((s) => getRowGrade(s.id));

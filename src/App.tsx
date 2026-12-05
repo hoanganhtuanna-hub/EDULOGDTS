@@ -7,20 +7,26 @@ import {
   ClipboardCheck,
   Database,
   GraduationCap,
+  ImagePlus,
   Menu,
   Plus,
   Users,
+  WifiOff,
   X,
 } from 'lucide-react';
 import { AttendanceAndGradesView } from './components/AttendanceAndGradesView';
 import { DatabaseModal } from './components/DatabaseModal';
 import { DepartmentView } from './components/DepartmentView';
+import { DialogProvider, formatActionError, useDialog } from './components/DialogProvider';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LogbookView } from './components/LogbookView';
+import { LogoSettingsModal } from './components/LogoSettingsModal';
 import { OverviewView } from './components/OverviewView';
+import { PWAInstallButton } from './components/PWAInstallButton';
 import { TeacherDossierView } from './components/TeacherDossierView';
 import { TeachingPlanView } from './components/TeachingPlanView';
 import { TimetableView } from './components/TimetableView';
+import { useOnlineStatus } from './hooks/usePWAInstall';
 import { testConnection } from './lib/firebase';
 import {
   EducationDataset,
@@ -28,6 +34,7 @@ import {
   seedDatabase,
   updateSchoolMeta,
 } from './lib/firestoreService';
+import { applyDynamicBrandingIcons, getCachedLogoDataUrl } from './lib/logoIconManager';
 import { Semester, TimetableSlot } from './types/education';
 
 type NavTab = 'overview' | 'timetable' | 'plans' | 'logbook' | 'outcomes' | 'departments' | 'teachers';
@@ -43,11 +50,15 @@ const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof BarChart3 }> = 
 ];
 
 function WorkspaceApp() {
+  const { notify } = useDialog();
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
   const [dataset, setDataset] = useState<EducationDataset | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [dbModalOpen, setDbModalOpen] = useState(false);
+  const [logoModalOpen, setLogoModalOpen] = useState(false);
+  const [cachedLogo] = useState<string>(() => getCachedLogoDataUrl());
+  const isOnline = useOnlineStatus();
   const [prefilledSlot, setPrefilledSlot] = useState<TimetableSlot | null>(null);
   const [selectedTeacherId, setSelectedTeacherId] = useState<string>('');
   const [asyncError, setAsyncError] = useState<Error | null>(null);
@@ -94,8 +105,22 @@ function WorkspaceApp() {
   }, []);
 
   const handleChangeSemester = async (semester: Semester) => {
-    await updateSchoolMeta({ currentSemester: semester });
-    await refreshData();
+    if (dataset?.schoolMeta.currentSemester === semester) return;
+    try {
+      await updateSchoolMeta({ currentSemester: semester });
+      await refreshData();
+      await notify({
+        variant: 'info',
+        title: 'Đã chuyển học kỳ làm việc',
+        message: `Hệ thống đã chuyển sang dữ liệu ${semester === 'HK1' ? 'Học kỳ I' : 'Học kỳ II'}.`,
+      });
+    } catch (err) {
+      await notify({
+        variant: 'error',
+        title: 'Không thể chuyển học kỳ',
+        message: formatActionError(err),
+      });
+    }
   };
 
   const handleOpenLogbookFromSlot = (slot: TimetableSlot) => {
@@ -108,16 +133,36 @@ function WorkspaceApp() {
     setActiveTab('teachers');
   };
 
+  const activeLogoUrl = dataset ? dataset.schoolMeta.logoDataUrl : cachedLogo;
+  const schoolName = dataset?.schoolMeta.schoolName || 'DUYTANSCHOOL - THCS';
+
+  useEffect(() => {
+    void applyDynamicBrandingIcons(activeLogoUrl, schoolName);
+  }, [activeLogoUrl, schoolName]);
+
   const activeNavLabel = NAV_ITEMS.find((i) => i.id === activeTab)?.label ?? 'Tổng quan';
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex">
       {/* Sidebar Desktop */}
       <aside className="hidden lg:flex lg:flex-col w-60 shrink-0 bg-white border-r border-slate-200 sticky top-0 h-screen">
-        <div className="px-5 py-4 border-b border-slate-200">
-          <div className="text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap">
-            {dataset?.schoolMeta.schoolName || 'DUYTANSCHOOL - THCS'}
-          </div>
+        <div className="px-4 py-3.5 border-b border-slate-200">
+          <button
+            type="button"
+            onClick={() => dataset && setLogoModalOpen(true)}
+            title="Cài đặt logo webapp & icon màn hình chính"
+            className="w-full flex items-center gap-2.5 text-left group cursor-pointer"
+          >
+            <img
+              src={activeLogoUrl || '/icon.svg'}
+              alt={schoolName}
+              referrerPolicy="no-referrer"
+              className="w-8 h-8 rounded border border-slate-200 bg-white object-contain shrink-0"
+            />
+            <span className="text-sm font-bold tracking-tight text-slate-900 group-hover:text-blue-700 transition-colors truncate">
+              {schoolName}
+            </span>
+          </button>
         </div>
 
         <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
@@ -142,7 +187,16 @@ function WorkspaceApp() {
           })}
         </nav>
 
-        <div className="p-3 border-t border-slate-200">
+        <div className="p-3 border-t border-slate-200 space-y-1">
+          <PWAInstallButton logoDataUrl={activeLogoUrl} schoolName={schoolName} />
+          <button
+            type="button"
+            onClick={() => dataset && setLogoModalOpen(true)}
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <ImagePlus className="w-4 h-4 text-slate-400 shrink-0" />
+            <span>Logo &amp; Icon App</span>
+          </button>
           <button
             type="button"
             onClick={() => setDbModalOpen(true)}
@@ -162,14 +216,22 @@ function WorkspaceApp() {
             onClick={() => setMobileMenuOpen(false)}
           />
           <aside className="relative w-64 bg-white border-r border-slate-200 h-full flex flex-col z-10">
-            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-              <span className="text-sm font-bold text-slate-900">
-                {dataset?.schoolMeta.schoolName || 'DUYTANSCHOOL - THCS'}
-              </span>
+            <div className="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <img
+                  src={activeLogoUrl || '/icon.svg'}
+                  alt={schoolName}
+                  referrerPolicy="no-referrer"
+                  className="w-7 h-7 rounded border border-slate-200 bg-white object-contain shrink-0"
+                />
+                <span className="text-sm font-bold text-slate-900 truncate">
+                  {schoolName}
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
-                className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                className="text-slate-400 hover:text-slate-700 cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -196,7 +258,19 @@ function WorkspaceApp() {
                 );
               })}
             </nav>
-            <div className="p-3 border-t border-slate-200">
+            <div className="p-3 border-t border-slate-200 space-y-1">
+              <PWAInstallButton logoDataUrl={activeLogoUrl} schoolName={schoolName} />
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  if (dataset) setLogoModalOpen(true);
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                <ImagePlus className="w-4 h-4 text-slate-400" />
+                <span>Logo &amp; Icon App</span>
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -277,6 +351,12 @@ function WorkspaceApp() {
         </header>
 
         <main className="flex-1 p-4 lg:p-8 max-w-[1360px] w-full mx-auto">
+          {!isOnline && (
+            <div className="mb-4 px-4 py-2.5 rounded-md border border-amber-200 bg-amber-50 text-amber-800 text-xs flex items-center gap-2">
+              <WifiOff className="w-4 h-4 shrink-0" />
+              <span>Bạn đang ngoại tuyến. Một số thao tác đồng bộ dữ liệu sẽ tự cập nhật khi có kết nối mạng trở lại.</span>
+            </div>
+          )}
           {loading || !dataset ? (
             <div className="space-y-4">
               <div className="h-8 w-64 bg-slate-200 rounded animate-pulse" />
@@ -344,6 +424,14 @@ function WorkspaceApp() {
           onRefresh={refreshData}
         />
       )}
+
+      {logoModalOpen && dataset && (
+        <LogoSettingsModal
+          dataset={dataset}
+          onClose={() => setLogoModalOpen(false)}
+          onRefresh={refreshData}
+        />
+      )}
     </div>
   );
 }
@@ -351,7 +439,9 @@ function WorkspaceApp() {
 export default function App() {
   return (
     <ErrorBoundary>
-      <WorkspaceApp />
+      <DialogProvider>
+        <WorkspaceApp />
+      </DialogProvider>
     </ErrorBoundary>
   );
 }

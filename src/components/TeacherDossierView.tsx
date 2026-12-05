@@ -4,6 +4,7 @@ import { EducationDataset, saveTeacher } from '../lib/firestoreService';
 import { computeTeacherProgressSummaries } from '../lib/analytics';
 import { exportTeacherDossier } from '../lib/exportService';
 import { BLUEPRINT_LIMITS, getDayLabel } from '../types/education';
+import { formatActionError, useDialog } from './DialogProvider';
 import { ExportButtons } from './ExportButtons';
 
 interface TeacherDossierViewProps {
@@ -24,6 +25,7 @@ export function TeacherDossierView({
   const semester = schoolMeta.currentSemester;
   const currentWeek = schoolMeta.currentWeek;
 
+  const { notify } = useDialog();
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [newTeacher, setNewTeacher] = useState({
@@ -64,6 +66,8 @@ export function TeacherDossierView({
   const handleAddTeacher = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTeacher.code.trim() || !newTeacher.fullName.trim()) return;
+    const savedName = newTeacher.fullName.trim();
+    const savedDept = newTeacher.department;
     try {
       setSaving(true);
       const id = await saveTeacher(newTeacher);
@@ -77,6 +81,17 @@ export function TeacherDossierView({
         primarySubject: subjects[0]?.name ?? 'Toán học',
         homeroomClass: '',
         targetPeriodsPerWeek: 17,
+      });
+      await notify({
+        variant: 'success',
+        title: 'Đã thêm giáo viên mới',
+        message: `Hồ sơ giáo viên ${savedName} (${savedDept}) đã được thêm thành công.`,
+      });
+    } catch (err) {
+      await notify({
+        variant: 'error',
+        title: 'Không thể thêm giáo viên',
+        message: formatActionError(err),
       });
     } finally {
       setSaving(false);
